@@ -373,7 +373,7 @@ document.addEventListener("DOMContentLoaded", function() {
       const status = getDeadlineStatus(todo);
 
       const li = document.createElement("li");
-      li.className = "todo-item";
+      li.className = "todo-item priority-" + (todo.priority || "medium");
       if (todo.completed) li.classList.add("completed");
       else if (status === "soon") li.classList.add("soon");
       else if (status === "urgent") li.classList.add("urgent");
