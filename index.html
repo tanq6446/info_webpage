@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Task Manager</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#3478d4">
   <link rel="stylesheet" href="style.css">
 </head>
 
@@ -33,7 +35,7 @@
       <button type="button" class="app-tab active" data-tab="list">📋 タスク一覧</button>
       <button type="button" class="app-tab" data-tab="add">➕ 追加・サンプル</button>
       <button type="button" class="app-tab" data-tab="calendar">📅 カレンダー</button>
-      <button type="button" class="app-tab" data-tab="tools">⏱ タイマー・設定</button>
+      <button type="button" class="app-tab" data-tab="tools">⏱ タイマー・履歴</button>
     </nav>
 
     <!-- タブ1：タスク一覧 -->
@@ -59,8 +61,16 @@
         </div>
 
         <div class="list-controls">
-          <input type="text" id="searchInput" placeholder="タスクを検索...">
-          <select id="sortSelect">
+          <input type="text" id="searchInput" placeholder="タスクやメモを検索...">
+          <select id="categoryFilter" aria-label="カテゴリ絞り込み">
+            <option value="all">カテゴリ：すべて</option>
+            <option value="勉強">勉強</option>
+            <option value="家事">家事</option>
+            <option value="部活">部活</option>
+            <option value="買い物">買い物</option>
+            <option value="その他">その他</option>
+          </select>
+          <select id="sortSelect" aria-label="並び替え">
             <option value="default">並び替え：登録順（ドラッグ可）</option>
             <option value="deadline">並び替え：期限が近い順</option>
             <option value="priority">並び替え：優先度が高い順</option>
@@ -69,6 +79,7 @@
 
         <div class="filter-tabs" id="filterTabs">
           <button type="button" class="filter-tab active" data-filter="all">すべて</button>
+          <button type="button" class="filter-tab" data-filter="pinned">★ 今日やる</button>
           <button type="button" class="filter-tab" data-filter="active">未完了</button>
           <button type="button" class="filter-tab" data-filter="completed">完了済み</button>
           <button type="button" class="filter-tab" data-filter="high">優先度：高</button>
@@ -110,6 +121,25 @@
               <option value="low">低：時間に余裕がある</option>
             </select>
           </div>
+          <div class="form-field">
+            <label for="categoryInput">カテゴリ</label>
+            <select id="categoryInput">
+              <option value="勉強">勉強</option>
+              <option value="家事">家事</option>
+              <option value="部活">部活</option>
+              <option value="買い物">買い物</option>
+              <option value="その他" selected>その他</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="repeatInput">繰り返し</label>
+            <select id="repeatInput">
+              <option value="none" selected>なし</option>
+              <option value="daily">毎日</option>
+              <option value="weekly">毎週</option>
+              <option value="monthly">毎月</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-field" style="margin-bottom: 14px;">
@@ -129,28 +159,28 @@
 
           <div class="sample-list" id="sampleList">
             <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="英語の宿題をする">英語の宿題をする</label>
+              <label class="sample-option"><input type="checkbox" value="英語の宿題をする" data-category="勉強">英語の宿題をする</label>
               <div class="sample-settings">
                 <input type="date" class="sample-deadline">
                 <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
               </div>
             </div>
             <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="数学の問題集を進める">数学の問題集を進める</label>
+              <label class="sample-option"><input type="checkbox" value="数学の問題集を進める" data-category="勉強">数学の問題集を進める</label>
               <div class="sample-settings">
                 <input type="date" class="sample-deadline">
                 <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
               </div>
             </div>
             <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="部屋を掃除する">部屋を掃除する</label>
+              <label class="sample-option"><input type="checkbox" value="部屋を掃除する" data-category="家事">部屋を掃除する</label>
               <div class="sample-settings">
                 <input type="date" class="sample-deadline">
                 <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
               </div>
             </div>
             <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="読書をする">読書をする</label>
+              <label class="sample-option"><input type="checkbox" value="読書をする" data-category="その他">読書をする</label>
               <div class="sample-settings">
                 <input type="date" class="sample-deadline">
                 <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
@@ -187,7 +217,7 @@
       </section>
     </div>
 
-    <!-- タブ4：タイマー・設定 -->
+    <!-- タブ4：タイマー・履歴・設定 -->
     <div class="tab-panel" id="tab-tools">
       <section class="card">
         <div class="timer-mode" id="timerMode">集中タイマー（25分）</div>
@@ -212,6 +242,15 @@
       </section>
 
       <section class="card">
+        <div class="list-header">
+          <h2 class="section-title">完了した履歴</h2>
+          <button type="button" class="btn btn-danger" id="clearHistoryButton" style="min-height:36px; padding:6px 12px; font-size:12px;">履歴をクリア</button>
+        </div>
+        <p class="history-summary" id="historySummary">過去7日間の完了：0件</p>
+        <ul class="history-list" id="historyList"></ul>
+      </section>
+
+      <section class="card">
         <h2 class="section-title">データのバックアップ</h2>
         <div class="backup-row">
           <button type="button" class="btn btn-secondary" id="exportButton">JSONファイルに保存</button>
@@ -223,7 +262,10 @@
 
   </main>
 
-  <div id="toast"></div>
+  <div id="toast">
+    <span id="toastMessage"></span>
+    <button type="button" id="toastUndoBtn" hidden>元に戻す</button>
+  </div>
 
   <script src="script.js"></script>
 </body>
