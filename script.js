@@ -5,6 +5,8 @@ document.addEventListener("DOMContentLoaded", function() {
   const todoInput = document.getElementById("todoInput");
   const deadlineInput = document.getElementById("deadlineInput");
   const priorityInput = document.getElementById("priorityInput");
+  const categoryInput = document.getElementById("categoryInput");
+  const repeatInput = document.getElementById("repeatInput");
   const memoInput = document.getElementById("memoInput");
   const addButton = document.getElementById("addButton");
   const saveButton = document.getElementById("saveButton");
@@ -27,6 +29,7 @@ document.addEventListener("DOMContentLoaded", function() {
   const monthTitle = document.getElementById("monthTitle");
 
   const searchInput = document.getElementById("searchInput");
+  const categoryFilter = document.getElementById("categoryFilter");
   const sortSelect = document.getElementById("sortSelect");
   const filterTabs = document.getElementById("filterTabs");
   const viewToggleButton = document.getElementById("viewToggleButton");
@@ -41,8 +44,14 @@ document.addEventListener("DOMContentLoaded", function() {
   const barLow = document.getElementById("barLow");
   const chartLegend = document.getElementById("chartLegend");
 
+  const historySummary = document.getElementById("historySummary");
+  const historyList = document.getElementById("historyList");
+  const clearHistoryButton = document.getElementById("clearHistoryButton");
+
   const themeToggle = document.getElementById("themeToggle");
   const toast = document.getElementById("toast");
+  const toastMessage = document.getElementById("toastMessage");
+  const toastUndoBtn = document.getElementById("toastUndoBtn");
 
   const timerMode = document.getElementById("timerMode");
   const timerDisplay = document.getElementById("timerDisplay");
@@ -55,10 +64,13 @@ document.addEventListener("DOMContentLoaded", function() {
   const importFile = document.getElementById("importFile");
 
   let todos = [];
+  let history = [];
+  let lastUndo = null;
   let editingIndex = null;
   let currentMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let selectedDate = null;
   let currentFilter = "all";
+  let currentCategoryFilter = "all";
   let searchQuery = "";
   let currentSort = "default";
   let isBoardView = false;
@@ -80,14 +92,32 @@ document.addEventListener("DOMContentLoaded", function() {
     if (btn) switchTab(btn.dataset.tab);
   });
 
-  // トースト通知
+  // トースト通知（Undo対応）
   let toastTimer = null;
-  function showToast(msg) {
-    toast.textContent = msg;
+  function showToast(msg, undoAction) {
+    toastMessage.textContent = msg;
+    if (typeof undoAction === "function") {
+      lastUndo = undoAction;
+      toastUndoBtn.hidden = false;
+    } else {
+      lastUndo = null;
+      toastUndoBtn.hidden = true;
+    }
     toast.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function() { toast.classList.remove("show"); }, 3000);
+    toastTimer = setTimeout(function() {
+      toast.classList.remove("show");
+      lastUndo = null;
+    }, undoAction ? 4500 : 3000);
   }
+
+  toastUndoBtn.addEventListener("click", function() {
+    if (lastUndo) {
+      lastUndo();
+      lastUndo = null;
+      toast.classList.remove("show");
+    }
+  });
 
   // テーマ・ダークモード
   function loadAppearance() {
@@ -177,11 +207,24 @@ document.addEventListener("DOMContentLoaded", function() {
     const target = new Date(dateString + "T00:00:00");
     return Math.round((target - today) / (1000 * 60 * 60 * 24));
   }
+  function getNextRepeatDate(dateString, repeat) {
+    const base = dateString ? new Date(dateString + "T00:00:00") : new Date(getToday() + "T00:00:00");
+    if (repeat === "daily") base.setDate(base.getDate() + 1);
+    if (repeat === "weekly") base.setDate(base.getDate() + 7);
+    if (repeat === "monthly") base.setMonth(base.getMonth() + 1);
+    return formatDate(base);
+  }
+  function getRepeatLabel(r) {
+    if (r === "daily") return "毎日";
+    if (r === "weekly") return "毎週";
+    if (r === "monthly") return "毎月";
+    return "";
+  }
   function getPriorityName(p) { return p === "high" ? "高" : p === "low" ? "低" : "中"; }
   function getPriorityRank(p) { return p === "high" ? 3 : p === "medium" ? 2 : 1; }
 
   // 保存・読み込み
-  function loadTodos() {
+  function loadData() {
     try {
       const saved = localStorage.getItem("myTaskManager");
       if (saved) {
@@ -193,17 +236,31 @@ document.addEventListener("DOMContentLoaded", function() {
               completed: Boolean(t.completed),
               deadline: typeof t.deadline === "string" ? t.deadline : "",
               priority: ["high", "medium", "low"].includes(t.priority) ? t.priority : "medium",
+              category: typeof t.category === "string" ? t.category : "その他",
+              repeat: ["none", "daily", "weekly", "monthly"].includes(t.repeat) ? t.repeat : "none",
+              pinned: Boolean(t.pinned),
               memo: typeof t.memo === "string" ? t.memo : "",
               subtasks: Array.isArray(t.subtasks) ? t.subtasks : []
             };
           });
         }
       }
-    } catch (e) { todos = []; }
+      const savedHistory = localStorage.getItem("myTaskManagerHistory");
+      if (savedHistory) {
+        const hData = JSON.parse(savedHistory);
+        if (Array.isArray(hData)) history = hData;
+      }
+    } catch (e) {
+      todos = [];
+      history = [];
+    }
   }
 
-  function saveTodos() {
-    try { localStorage.setItem("myTaskManager", JSON.stringify(todos)); } catch (e) {}
+  function saveData() {
+    try {
+      localStorage.setItem("myTaskManager", JSON.stringify(todos));
+      localStorage.setItem("myTaskManagerHistory", JSON.stringify(history));
+    } catch (e) {}
   }
 
   // 追加・編集・削除
@@ -216,18 +273,32 @@ document.addEventListener("DOMContentLoaded", function() {
       completed: false,
       deadline: deadlineInput.value,
       priority: priorityInput.value,
+      category: categoryInput.value,
+      repeat: repeatInput.value,
+      pinned: false,
       memo: memoInput.value.trim(),
       subtasks: []
     });
 
-    saveTodos();
-    todoInput.value = "";
-    deadlineInput.value = "";
-    priorityInput.value = "medium";
-    memoInput.value = "";
+    saveData();
+    resetForm();
     renderAll();
     showToast("タスクを追加しました");
     switchTab("list");
+  }
+
+  function resetForm() {
+    editingIndex = null;
+    todoInput.value = "";
+    deadlineInput.value = "";
+    priorityInput.value = "medium";
+    categoryInput.value = "その他";
+    repeatInput.value = "none";
+    memoInput.value = "";
+    formTitle.textContent = "タスクを追加";
+    addButton.hidden = false;
+    saveButton.hidden = true;
+    cancelButton.style.display = "none";
   }
 
   function editTodo(index) {
@@ -235,6 +306,8 @@ document.addEventListener("DOMContentLoaded", function() {
     todoInput.value = t.text;
     deadlineInput.value = t.deadline || "";
     priorityInput.value = t.priority || "medium";
+    categoryInput.value = t.category || "その他";
+    repeatInput.value = t.repeat || "none";
     memoInput.value = t.memo || "";
     editingIndex = index;
     formTitle.textContent = "タスクを編集";
@@ -248,44 +321,39 @@ document.addEventListener("DOMContentLoaded", function() {
   function saveEdit() {
     const text = todoInput.value.trim();
     if (!text) { todoInput.focus(); return; }
-    if (editingIndex === null || !todos[editingIndex]) { cancelEdit(); return; }
+    if (editingIndex === null || !todos[editingIndex]) { resetForm(); return; }
 
-    todos[editingIndex].text = text;
-    todos[editingIndex].deadline = deadlineInput.value;
-    todos[editingIndex].priority = priorityInput.value;
-    todos[editingIndex].memo = memoInput.value.trim();
-    saveTodos();
-    cancelEdit();
+    const t = todos[editingIndex];
+    t.text = text;
+    t.deadline = deadlineInput.value;
+    t.priority = priorityInput.value;
+    t.category = categoryInput.value;
+    t.repeat = repeatInput.value;
+    t.memo = memoInput.value.trim();
+    saveData();
+    resetForm();
     renderAll();
     showToast("変更を保存しました");
     switchTab("list");
   }
 
-  function cancelEdit() {
-    editingIndex = null;
-    todoInput.value = "";
-    deadlineInput.value = "";
-    priorityInput.value = "medium";
-    memoInput.value = "";
-    formTitle.textContent = "タスクを追加";
-    addButton.hidden = false;
-    saveButton.hidden = true;
-    cancelButton.style.display = "none";
-  }
-
   function deleteTodo(index, li) {
     if (li.classList.contains("deleting")) return;
-    if (!confirm("このタスクを削除しますか？")) return;
+    const backup = JSON.parse(JSON.stringify(todos));
     const target = todos[index];
     li.classList.add("deleting");
     setTimeout(function() {
       const idx = todos.indexOf(target);
       if (idx !== -1) todos.splice(idx, 1);
-      if (editingIndex === idx) cancelEdit();
-      saveTodos();
+      if (editingIndex === idx) resetForm();
+      saveData();
       renderAll();
-      showToast("タスクを削除しました");
-    }, 500);
+      showToast("タスクを削除しました", function() {
+        todos = backup;
+        saveData();
+        renderAll();
+      });
+    }, 450);
   }
 
   function getDeadlineStatus(todo) {
@@ -322,6 +390,36 @@ document.addEventListener("DOMContentLoaded", function() {
     chartLegend.innerHTML = "<span>高: " + h + "</span><span>中: " + m + "</span><span>低: " + l + "</span>";
   }
 
+  function renderHistory() {
+    const weekCount = history.filter(function(h) {
+      return h.date && getDateDifference(h.date) >= -6;
+    }).length;
+    historySummary.textContent = "過去7日間の完了：" + weekCount + "件";
+
+    historyList.innerHTML = "";
+    if (history.length === 0) {
+      const li = document.createElement("li");
+      li.className = "history-item";
+      li.style.color = "var(--text-muted)";
+      li.textContent = "まだ完了履歴がありません。";
+      historyList.appendChild(li);
+      return;
+    }
+
+    history.slice(0, 30).forEach(function(h) {
+      const li = document.createElement("li");
+      li.className = "history-item";
+      const title = document.createElement("span");
+      title.textContent = "✓ " + h.text;
+      const date = document.createElement("span");
+      date.className = "history-date";
+      date.textContent = h.date;
+      li.appendChild(title);
+      li.appendChild(date);
+      historyList.appendChild(li);
+    });
+  }
+
   function renderTodos() {
     todoList.innerHTML = "";
     todoList.classList.toggle("board-view", isBoardView);
@@ -336,6 +434,11 @@ document.addEventListener("DOMContentLoaded", function() {
       filterInfo.hidden = true;
     }
 
+    if (currentCategoryFilter !== "all") {
+      display = display.filter(function(i) { return (i.todo.category || "その他") === currentCategoryFilter; });
+    }
+
+    if (currentFilter === "pinned") display = display.filter(function(i) { return i.todo.pinned && !i.todo.completed; });
     if (currentFilter === "active") display = display.filter(function(i) { return !i.todo.completed; });
     if (currentFilter === "completed") display = display.filter(function(i) { return i.todo.completed; });
     if (currentFilter === "high") display = display.filter(function(i) { return i.todo.priority === "high"; });
@@ -347,18 +450,21 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
 
-    if (currentSort === "deadline") {
-      display.sort(function(a, b) {
+    // ★ピン留めは常に上、そのあと選択中の並び替え
+    display.sort(function(a, b) {
+      const pinDiff = (b.todo.pinned ? 1 : 0) - (a.todo.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      if (currentSort === "deadline") {
         if (!a.todo.deadline && !b.todo.deadline) return 0;
         if (!a.todo.deadline) return 1;
         if (!b.todo.deadline) return -1;
         return a.todo.deadline.localeCompare(b.todo.deadline);
-      });
-    } else if (currentSort === "priority") {
-      display.sort(function(a, b) {
+      }
+      if (currentSort === "priority") {
         return getPriorityRank(b.todo.priority) - getPriorityRank(a.todo.priority);
-      });
-    }
+      }
+      return 0;
+    });
 
     emptyMessage.hidden = display.length > 0;
     if (display.length === 0) {
@@ -375,8 +481,6 @@ document.addEventListener("DOMContentLoaded", function() {
       const li = document.createElement("li");
       li.className = "todo-item priority-" + (todo.priority || "medium");
       if (todo.completed) li.classList.add("completed");
-      else if (status === "soon") li.classList.add("soon");
-      else if (status === "urgent") li.classList.add("urgent");
 
       if (currentSort === "default") {
         li.draggable = true;
@@ -388,7 +492,7 @@ document.addEventListener("DOMContentLoaded", function() {
           if (draggedIndex === null || draggedIndex === index) return;
           const moved = todos.splice(draggedIndex, 1)[0];
           todos.splice(index, 0, moved);
-          saveTodos();
+          saveData();
           renderAll();
         });
       }
@@ -407,9 +511,46 @@ document.addEventListener("DOMContentLoaded", function() {
       cb.type = "checkbox";
       cb.checked = todo.completed;
       cb.addEventListener("change", function() {
+        const prevTodos = JSON.parse(JSON.stringify(todos));
+        const prevHistory = JSON.parse(JSON.stringify(history));
         todos[index].completed = cb.checked;
-        saveTodos();
+
+        if (cb.checked) {
+          history.unshift({ text: todo.text, date: getToday() });
+          if (todo.repeat && todo.repeat !== "none") {
+            const nextDate = getNextRepeatDate(todo.deadline, todo.repeat);
+            todos.push({
+              text: todo.text,
+              completed: false,
+              deadline: nextDate,
+              priority: todo.priority,
+              category: todo.category,
+              repeat: todo.repeat,
+              pinned: todo.pinned,
+              memo: todo.memo,
+              subtasks: (todo.subtasks || []).map(function(s) { return { text: s.text, done: false }; })
+            });
+          }
+        }
+        saveData();
         renderAll();
+        showToast(cb.checked ? "完了にしました！" : "未完了に戻しました", function() {
+          todos = prevTodos;
+          history = prevHistory;
+          saveData();
+          renderAll();
+        });
+      });
+
+      const starBtn = document.createElement("button");
+      starBtn.type = "button";
+      starBtn.className = "star-btn" + (todo.pinned ? " pinned" : "");
+      starBtn.textContent = "★";
+      starBtn.title = "今日やるリストに固定";
+      starBtn.addEventListener("click", function() {
+        todos[index].pinned = !todos[index].pinned;
+        saveData();
+        renderTodos();
       });
 
       const content = document.createElement("div");
@@ -427,11 +568,24 @@ document.addEventListener("DOMContentLoaded", function() {
       dl.textContent = todo.completed ? "完了済み" : getDeadlineText(todo);
 
       const pr = document.createElement("span");
-      pr.className = "priority " + todo.priority;
+      pr.className = "badge " + todo.priority;
       pr.textContent = "優先度：" + getPriorityName(todo.priority);
+
+      const cat = document.createElement("span");
+      cat.className = "badge category";
+      cat.textContent = todo.category || "その他";
 
       meta.appendChild(dl);
       meta.appendChild(pr);
+      meta.appendChild(cat);
+
+      if (todo.repeat && todo.repeat !== "none") {
+        const rep = document.createElement("span");
+        rep.className = "badge repeat";
+        rep.textContent = "↻ " + getRepeatLabel(todo.repeat);
+        meta.appendChild(rep);
+      }
+
       if (todo.subtasks && todo.subtasks.length > 0) {
         const doneSub = todo.subtasks.filter(function(s) { return s.done; }).length;
         const subBadge = document.createElement("span");
@@ -473,6 +627,7 @@ document.addEventListener("DOMContentLoaded", function() {
       actions.appendChild(delBtn);
 
       row.appendChild(cb);
+      row.appendChild(starBtn);
       row.appendChild(content);
       row.appendChild(actions);
       li.appendChild(row);
@@ -499,7 +654,7 @@ document.addEventListener("DOMContentLoaded", function() {
           scb.checked = sub.done;
           scb.addEventListener("change", function() {
             todos[index].subtasks[sIdx].done = scb.checked;
-            saveTodos();
+            saveData();
             renderTodos();
           });
 
@@ -512,7 +667,7 @@ document.addEventListener("DOMContentLoaded", function() {
           sdel.textContent = "×";
           sdel.addEventListener("click", function() {
             todos[index].subtasks.splice(sIdx, 1);
-            saveTodos();
+            saveData();
             renderTodos();
           });
 
@@ -537,7 +692,7 @@ document.addEventListener("DOMContentLoaded", function() {
           if (!val) return;
           if (!todos[index].subtasks) todos[index].subtasks = [];
           todos[index].subtasks.push({ text: val, done: false });
-          saveTodos();
+          saveData();
           renderTodos();
         }
         sBtn.addEventListener("click", addSub);
@@ -639,6 +794,9 @@ document.addEventListener("DOMContentLoaded", function() {
         completed: false,
         deadline: item.querySelector(".sample-deadline").value,
         priority: item.querySelector(".sample-priority").value,
+        category: cb.dataset.category || "その他",
+        repeat: "none",
+        pinned: false,
         memo: "",
         subtasks: []
       });
@@ -646,7 +804,7 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     clearSampleSelection();
-    saveTodos();
+    saveData();
     renderAll();
     showToast(added + "件のサンプルタスクを追加しました");
     switchTab("list");
@@ -662,7 +820,8 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   exportButton.addEventListener("click", function() {
-    const blob = new Blob([JSON.stringify(todos, null, 2)], { type: "application/json" });
+    const payload = { todos: todos, history: history };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -680,9 +839,15 @@ document.addEventListener("DOMContentLoaded", function() {
     reader.onload = function(ev) {
       try {
         const data = JSON.parse(ev.target.result);
-        if (!Array.isArray(data)) throw new Error("Invalid format");
-        todos = data;
-        saveTodos();
+        if (Array.isArray(data)) {
+          todos = data;
+        } else if (data && Array.isArray(data.todos)) {
+          todos = data.todos;
+          if (Array.isArray(data.history)) history = data.history;
+        } else {
+          throw new Error("Invalid format");
+        }
+        saveData();
         renderAll();
         showToast("データを復元しました");
       } catch (err) {
@@ -697,6 +862,7 @@ document.addEventListener("DOMContentLoaded", function() {
     renderProgressAndChart();
     renderTodos();
     renderCalendar();
+    renderHistory();
   }
 
   addButton.addEventListener("click", addTodo);
@@ -704,7 +870,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (e.key === "Enter") { editingIndex !== null ? saveEdit() : addTodo(); }
   });
   saveButton.addEventListener("click", saveEdit);
-  cancelButton.addEventListener("click", cancelEdit);
+  cancelButton.addEventListener("click", resetForm);
 
   sampleList.addEventListener("change", updateSampleCount);
   sampleButton.addEventListener("click", addSampleTodos);
@@ -712,6 +878,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
   searchInput.addEventListener("input", function() {
     searchQuery = searchInput.value.trim();
+    renderTodos();
+  });
+  categoryFilter.addEventListener("change", function() {
+    currentCategoryFilter = categoryFilter.value;
     renderTodos();
   });
   sortSelect.addEventListener("change", function() {
@@ -736,11 +906,24 @@ document.addEventListener("DOMContentLoaded", function() {
   clearCompletedButton.addEventListener("click", function() {
     const count = todos.filter(function(t) { return t.completed; }).length;
     if (count === 0) { alert("完了済みのタスクがありません。"); return; }
-    if (!confirm("完了済みタスク " + count + " 件を削除しますか？")) return;
+    const backup = JSON.parse(JSON.stringify(todos));
     todos = todos.filter(function(t) { return !t.completed; });
-    saveTodos();
+    saveData();
     renderAll();
-    showToast("完了済みタスクを削除しました");
+    showToast("完了済みタスクを削除しました", function() {
+      todos = backup;
+      saveData();
+      renderAll();
+    });
+  });
+
+  clearHistoryButton.addEventListener("click", function() {
+    if (history.length === 0) return;
+    if (!confirm("完了履歴をすべて削除しますか？")) return;
+    history = [];
+    saveData();
+    renderHistory();
+    showToast("完了履歴をクリアしました");
   });
 
   showAllButton.addEventListener("click", function() {
@@ -748,6 +931,8 @@ document.addEventListener("DOMContentLoaded", function() {
     searchQuery = "";
     searchInput.value = "";
     currentFilter = "all";
+    currentCategoryFilter = "all";
+    categoryFilter.value = "all";
     currentSort = "default";
     sortSelect.value = "default";
     filterTabs.querySelectorAll(".filter-tab").forEach(function(t) {
@@ -766,7 +951,7 @@ document.addEventListener("DOMContentLoaded", function() {
   });
 
   loadAppearance();
-  loadTodos();
+  loadData();
   updateSampleCount();
   renderAll();
 
