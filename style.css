@@ -283,42 +283,100 @@ body.dark .wallet-badge.ticket { color: #ddd6fe; background: rgba(139, 92, 246, 
   justify-content: center;
 }
 
-/* スライドパズル（2048風） */
+/* スライドパズル（2048風・アニメーション対応） */
 .puzzle-board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  background: var(--border-color);
-  padding: 8px;
-  border-radius: 14px;
+  position: relative;
+  width: 100%;
   max-width: 340px;
+  aspect-ratio: 1 / 1;
+  background: var(--border-color);
+  border-radius: 14px;
   margin: 14px auto;
   touch-action: none;
   outline: none;
+  overflow: hidden;
 }
-.puzzle-cell {
-  aspect-ratio: 1 / 1;
+
+.puzzle-bg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 8px;
+  padding: 8px;
+  width: 100%;
+  height: 100%;
+}
+
+.puzzle-bg-cell {
   border-radius: 10px;
   background: var(--bg-card);
+  opacity: 0.65;
+}
+
+.puzzle-tile-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.puzzle-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* 4マス＋余白8px×5か所 = 40px */
+  width: calc((100% - 40px) / 4);
+  height: calc((100% - 40px) / 4);
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 22px;
   font-weight: bold;
-  color: var(--text-main);
-  transition: transform 0.12s ease, background 0.15s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
-.puzzle-cell[data-val="2"] { background: #e0f2fe; color: #0c4a6e; }
-.puzzle-cell[data-val="4"] { background: #bae6fd; color: #0c4a6e; }
-.puzzle-cell[data-val="8"] { background: #fde68a; color: #78350f; }
-.puzzle-cell[data-val="16"] { background: #fdba74; color: #7c2d12; }
-.puzzle-cell[data-val="32"] { background: #fca5a5; color: #7f1d1d; }
-.puzzle-cell[data-val="64"] { background: #f87171; color: white; }
-.puzzle-cell[data-val="128"] { background: #c4b5fd; color: #4c1d95; }
-.puzzle-cell[data-val="256"] { background: #a78bfa; color: white; }
-.puzzle-cell[data-val="512"] { background: #818cf8; color: white; }
-.puzzle-cell[data-val="1024"] { background: #34d399; color: #064e3b; }
-.puzzle-cell[data-val="2048"] { background: #fbbf24; color: #451a03; }
+
+.puzzle-tile-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+
+.puzzle-tile.tile-new .puzzle-tile-inner {
+  animation: tileAppear 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.puzzle-tile.tile-merge .puzzle-tile-inner {
+  animation: tilePop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tileAppear {
+  0% { transform: scale(0.25); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes tilePop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.puzzle-tile[data-val="2"] .puzzle-tile-inner { background: #e0f2fe; color: #0c4a6e; }
+.puzzle-tile[data-val="4"] .puzzle-tile-inner { background: #bae6fd; color: #0c4a6e; }
+.puzzle-tile[data-val="8"] .puzzle-tile-inner { background: #fde68a; color: #78350f; }
+.puzzle-tile[data-val="16"] .puzzle-tile-inner { background: #fdba74; color: #7c2d12; }
+.puzzle-tile[data-val="32"] .puzzle-tile-inner { background: #fca5a5; color: #7f1d1d; }
+.puzzle-tile[data-val="64"] .puzzle-tile-inner { background: #f87171; color: white; }
+.puzzle-tile[data-val="128"] .puzzle-tile-inner { background: #c4b5fd; color: #4c1d95; font-size: 20px; }
+.puzzle-tile[data-val="256"] .puzzle-tile-inner { background: #a78bfa; color: white; font-size: 20px; }
+.puzzle-tile[data-val="512"] .puzzle-tile-inner { background: #818cf8; color: white; font-size: 20px; }
+.puzzle-tile[data-val="1024"] .puzzle-tile-inner { background: #34d399; color: #064e3b; font-size: 17px; }
+.puzzle-tile[data-val="2048"] .puzzle-tile-inner { background: #fbbf24; color: #451a03; font-size: 17px; }
 
 .puzzle-controls {
   display: flex;
@@ -329,6 +387,7 @@ body.dark .wallet-badge.ticket { color: #ddd6fe; background: rgba(139, 92, 246, 
 .puzzle-dpad { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .dpad-mid { display: flex; gap: 6px; }
 .puzzle-dpad .btn { width: 56px; height: 44px; padding: 0; font-size: 16px; }
+
 
 /* グラフ・タイマー */
 .stacked-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--progress-bg); margin-bottom: 10px; }
