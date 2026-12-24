@@ -30,12 +30,13 @@
       </div>
     </header>
 
-    <!-- メインタブ -->
+    <!-- メインタブ（5タブ構成） -->
     <nav class="app-tabs" id="appTabs" aria-label="画面の切り替え">
-      <button type="button" class="app-tab active" data-tab="list">📋 タスク一覧</button>
-      <button type="button" class="app-tab" data-tab="add">➕ 追加・サンプル</button>
+      <button type="button" class="app-tab active" data-tab="list">📋 一覧</button>
+      <button type="button" class="app-tab" data-tab="add">➕ 追加</button>
       <button type="button" class="app-tab" data-tab="calendar">📅 カレンダー</button>
-      <button type="button" class="app-tab" data-tab="tools">⏱ タイマー・履歴</button>
+      <button type="button" class="app-tab" data-tab="game">🎮 育成・ゲーム</button>
+      <button type="button" class="app-tab" data-tab="tools">⏱ タイマー・設定</button>
     </nav>
 
     <!-- タブ1：タスク一覧 -->
@@ -89,7 +90,7 @@
 
         <ul class="todo-list" id="todoList"></ul>
 
-        <p class="empty-message" id="emptyMessage">まだタスクがありません。「追加・サンプル」タブから追加しましょう。</p>
+        <p class="empty-message" id="emptyMessage">まだタスクがありません。「追加」タブから追加しましょう。</p>
 
         <div class="count-area" id="countArea" hidden>
           <span>未完了のタスク</span>
@@ -217,7 +218,81 @@
       </section>
     </div>
 
-    <!-- タブ4：タイマー・履歴・設定 -->
+    <!-- タブ4：育成・ガチャ・おみくじ・落ちものパズル -->
+    <div class="tab-panel" id="tab-game">
+      <!-- モンスター育成 -->
+      <section class="card">
+        <div class="list-header">
+          <h2 class="section-title">👾 タスクモンスター育成</h2>
+          <div class="wallet-badges">
+            <span class="wallet-badge coin">🪙 <span id="coinCount">0</span></span>
+            <span class="wallet-badge ticket">🎫 <span id="ticketCount">0</span></span>
+          </div>
+        </div>
+
+        <div class="monster-stage">
+          <div class="monster-avatar" id="monsterAvatar">🥚</div>
+          <div class="monster-info">
+            <div class="monster-name-row">
+              <span class="monster-name" id="monsterName">ふしぎなたまご</span>
+              <span class="monster-lv" id="monsterLevel">Lv.1</span>
+            </div>
+            <div class="progress-track" style="margin: 8px 0;">
+              <div class="progress-fill xp-fill" id="monsterXpFill"></div>
+            </div>
+            <div class="monster-stats">
+              <span id="monsterXpText">XP: 0 / 50</span>
+              <span id="monsterHappyText">❤️ なつき度: 0</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="game-tip">※ タスクを1つ完了すると「🪙+10・🎫+1・XP+15」がもらえます！</p>
+
+        <h3 class="sub-section-title">持っているアイテム（タップしてあげる）</h3>
+        <div class="inventory-grid" id="inventoryGrid"></div>
+      </section>
+
+      <!-- ガチャ・おみくじ -->
+      <section class="card">
+        <h2 class="section-title">🎁 ガチャ ＆ おみくじ</h2>
+        <div class="gacha-actions">
+          <button type="button" class="btn btn-primary" id="gachaButton">🎫 ガチャを引く（券1枚）</button>
+          <button type="button" class="btn btn-secondary" id="omikujiButton">⛩ おみくじを引く</button>
+        </div>
+        <div class="gacha-result" id="gachaResult">
+          タスクを完了してガチャ券やコインを貯めよう！
+        </div>
+      </section>
+
+      <!-- 落ちものパズル（2048風スライドパズル） -->
+      <section class="card">
+        <div class="list-header">
+          <h2 class="section-title">🧩 スライドパズル（2048風）</h2>
+          <div class="wallet-badges">
+            <span class="wallet-badge score">スコア: <span id="puzzleScore">0</span></span>
+            <span class="wallet-badge best">最高: <span id="puzzleBest">0</span></span>
+          </div>
+        </div>
+        <p class="game-tip">同じ数字をくっつけて大きくしよう！（矢印キー・スワイプ・下ボタンで操作）</p>
+
+        <div class="puzzle-board" id="puzzleBoard" tabindex="0" aria-label="2048スライドパズル"></div>
+
+        <div class="puzzle-controls">
+          <div class="puzzle-dpad">
+            <button type="button" class="btn btn-secondary dpad-up" data-dir="up" aria-label="上">▲</button>
+            <div class="dpad-mid">
+              <button type="button" class="btn btn-secondary" data-dir="left" aria-label="左">◀</button>
+              <button type="button" class="btn btn-secondary" data-dir="down" aria-label="下">▼</button>
+              <button type="button" class="btn btn-secondary" data-dir="right" aria-label="右">▶</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="puzzleResetBtn">新しく始める</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- タブ5：タイマー・履歴・設定 -->
     <div class="tab-panel" id="tab-tools">
       <section class="card">
         <div class="timer-mode" id="timerMode">集中タイマー（25分）</div>
