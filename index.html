@@ -1,348 +1,242 @@
 <!DOCTYPE html>
 <html lang="ja">
-
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>My Task Manager</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#3478d4">
-  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#3b82f6">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
-
-<body data-theme="blue">
-
-  <main class="container">
-
-    <header>
+<body>
+  <div class="app-container">
+    <header class="app-header">
       <div>
         <h1>My Task Manager</h1>
         <p>毎日のタスクを整理して、効率よく管理しよう。</p>
       </div>
-      <div class="header-controls">
-        <div class="theme-dots" aria-label="テーマカラー切り替え">
-          <button type="button" class="theme-dot blue" data-theme="blue" title="ブルー"></button>
-          <button type="button" class="theme-dot green" data-theme="green" title="グリーン"></button>
-          <button type="button" class="theme-dot orange" data-theme="orange" title="オレンジ"></button>
-          <button type="button" class="theme-dot pink" data-theme="pink" title="ピンク"></button>
+      <div class="header-actions">
+        <div class="theme-dots" aria-label="テーマカラー">
+          <button class="theme-dot active" data-theme="blue" style="background:#3b82f6;" title="ブルー"></button>
+          <button class="theme-dot" data-theme="green" style="background:#10b981;" title="グリーン"></button>
+          <button class="theme-dot" data-theme="orange" style="background:#f97316;" title="オレンジ"></button>
+          <button class="theme-dot" data-theme="pink" style="background:#ec4899;" title="ピンク"></button>
         </div>
-        <button type="button" class="theme-toggle" id="themeToggle">🌙 ダーク</button>
+        <button id="dark-mode-btn" class="header-pill-btn">🌙 ダーク</button>
       </div>
     </header>
 
-    <!-- メインタブ（5タブ構成） -->
-    <nav class="app-tabs" id="appTabs" aria-label="画面の切り替え">
-      <button type="button" class="app-tab active" data-tab="list">📋 一覧</button>
-      <button type="button" class="app-tab" data-tab="add">➕ 追加</button>
-      <button type="button" class="app-tab" data-tab="calendar">📅 カレンダー</button>
-      <button type="button" class="app-tab" data-tab="game">🎮 育成・ゲーム</button>
-      <button type="button" class="app-tab" data-tab="tools">⏱ タイマー・設定</button>
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="list">📋 一覧</button>
+      <button class="tab-btn" data-tab="add">＋ 追加</button>
+      <button class="tab-btn" data-tab="calendar">📅 カレンダー</button>
+      <button class="tab-btn" data-tab="game">🎮 育成・ゲーム</button>
+      <button class="tab-btn" data-tab="settings">⏱ タイマー・設定</button>
     </nav>
 
-    <!-- タブ1：タスク一覧 -->
-    <div class="tab-panel active" id="tab-list">
-      <section class="card progress-mini">
-        <div class="progress-header">
-          <span id="progressText">達成率：0 / 0 件完了</span>
-          <span class="progress-percent" id="progressPercent">0%</span>
+    <!-- 一覧タブ -->
+    <section id="tab-list" class="tab-content active">
+      <div class="card">
+        <div class="card-header">
+          <h2>📋 タスク一覧</h2>
+          <span id="task-stats" class="badge">残り 0 件</span>
         </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="list-header">
-          <h2 class="section-title">タスク一覧</h2>
-          <div class="list-header-actions">
-            <button type="button" class="btn btn-secondary" id="viewToggleButton">ボード表示</button>
-            <button type="button" class="btn btn-danger" id="clearCompletedButton">完了済みを削除</button>
-            <button type="button" class="btn btn-secondary" id="showAllButton">条件リセット</button>
-          </div>
-        </div>
-
-        <div class="list-controls">
-          <input type="text" id="searchInput" placeholder="タスクやメモを検索...">
-          <select id="categoryFilter" aria-label="カテゴリ絞り込み">
-            <option value="all">カテゴリ：すべて</option>
+        <div class="filter-row">
+          <input type="text" id="search-input" placeholder="タスクを検索...">
+          <select id="filter-category">
+            <option value="all">すべてのカテゴリ</option>
+            <option value="仕事">仕事</option>
             <option value="勉強">勉強</option>
-            <option value="家事">家事</option>
-            <option value="部活">部活</option>
-            <option value="買い物">買い物</option>
+            <option value="生活">生活</option>
+            <option value="趣味">趣味</option>
             <option value="その他">その他</option>
           </select>
-          <select id="sortSelect" aria-label="並び替え">
-            <option value="default">並び替え：登録順（ドラッグ可）</option>
-            <option value="deadline">並び替え：期限が近い順</option>
-            <option value="priority">並び替え：優先度が高い順</option>
+          <select id="filter-status">
+            <option value="active">未完了のみ</option>
+            <option value="all">すべて</option>
+            <option value="completed">完了済み</option>
           </select>
         </div>
+        <ul id="task-list" class="task-list"></ul>
+        <p id="empty-message" class="empty-message">タスクはまだありません。「＋ 追加」タブから登録しましょう！</p>
+      </div>
+    </section>
 
-        <div class="filter-tabs" id="filterTabs">
-          <button type="button" class="filter-tab active" data-filter="all">すべて</button>
-          <button type="button" class="filter-tab" data-filter="pinned">★ 今日やる</button>
-          <button type="button" class="filter-tab" data-filter="active">未完了</button>
-          <button type="button" class="filter-tab" data-filter="completed">完了済み</button>
-          <button type="button" class="filter-tab" data-filter="high">優先度：高</button>
-        </div>
-
-        <p id="filterInfo" class="filter-info" hidden></p>
-
-        <ul class="todo-list" id="todoList"></ul>
-
-        <p class="empty-message" id="emptyMessage">まだタスクがありません。「追加」タブから追加しましょう。</p>
-
-        <div class="count-area" id="countArea" hidden>
-          <span>未完了のタスク</span>
-          <span><span class="count-number" id="remainingCount">0</span> 件 / 全 <span id="totalCount">0</span> 件</span>
-        </div>
-      </section>
-    </div>
-
-    <!-- タブ2：追加・サンプル -->
-    <div class="tab-panel" id="tab-add">
-      <section class="card">
-        <h2 class="section-title" id="formTitle">タスクを追加</h2>
-
-        <div class="form-row">
-          <input type="text" id="todoInput" placeholder="やることを入力" aria-label="やることを入力">
-          <button type="button" class="btn btn-primary" id="addButton">＋ 追加</button>
-        </div>
-
-        <div class="form-settings">
-          <div class="form-field">
-            <label for="deadlineInput">期限（任意）</label>
-            <input type="date" id="deadlineInput">
+    <!-- 追加タブ -->
+    <section id="tab-add" class="tab-content">
+      <div class="card">
+        <h2>＋ 新しいタスクを追加</h2>
+        <form id="task-form" class="task-form">
+          <div class="form-group">
+            <label for="task-title">タスク名</label>
+            <input type="text" id="task-title" placeholder="例：英単語を20個覚える" required>
           </div>
-          <div class="form-field">
-            <label for="priorityInput">優先度</label>
-            <select id="priorityInput">
-              <option value="high">高：優先して取り組む</option>
-              <option value="medium" selected>中：通常のタスク</option>
-              <option value="low">低：時間に余裕がある</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="categoryInput">カテゴリ</label>
-            <select id="categoryInput">
-              <option value="勉強">勉強</option>
-              <option value="家事">家事</option>
-              <option value="部活">部活</option>
-              <option value="買い物">買い物</option>
-              <option value="その他" selected>その他</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="repeatInput">繰り返し</label>
-            <select id="repeatInput">
-              <option value="none" selected>なし</option>
-              <option value="daily">毎日</option>
-              <option value="weekly">毎週</option>
-              <option value="monthly">毎月</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-field" style="margin-bottom: 14px;">
-          <label for="memoInput">メモ（任意）</label>
-          <textarea id="memoInput" rows="2" placeholder="詳しい内容や持ち物など"></textarea>
-        </div>
-
-        <div class="form-buttons">
-          <button type="button" class="btn btn-primary" id="saveButton" hidden>変更を保存</button>
-          <button type="button" class="btn btn-secondary" id="cancelButton">キャンセル</button>
-        </div>
-
-        <div class="sample-area">
-          <h3 class="section-title">サンプルToDo</h3>
-          <p class="sample-description">追加したいタスクにチェックを入れ、期限・優先度を設定して登録できます。</p>
-          <p class="sample-count" id="sampleCount">0件選択中</p>
-
-          <div class="sample-list" id="sampleList">
-            <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="英語の宿題をする" data-category="勉強">英語の宿題をする</label>
-              <div class="sample-settings">
-                <input type="date" class="sample-deadline">
-                <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
-              </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="task-date">期限日</label>
+              <input type="date" id="task-date">
             </div>
-            <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="数学の問題集を進める" data-category="勉強">数学の問題集を進める</label>
-              <div class="sample-settings">
-                <input type="date" class="sample-deadline">
-                <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
-              </div>
-            </div>
-            <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="部屋を掃除する" data-category="家事">部屋を掃除する</label>
-              <div class="sample-settings">
-                <input type="date" class="sample-deadline">
-                <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
-              </div>
-            </div>
-            <div class="sample-item">
-              <label class="sample-option"><input type="checkbox" value="読書をする" data-category="その他">読書をする</label>
-              <div class="sample-settings">
-                <input type="date" class="sample-deadline">
-                <select class="sample-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
-              </div>
+            <div class="form-group">
+              <label for="task-priority">優先度</label>
+              <select id="task-priority">
+                <option value="high">高</option>
+                <option value="medium" selected>中</option>
+                <option value="low">低</option>
+              </select>
             </div>
           </div>
-
-          <div class="sample-actions">
-            <button type="button" class="btn btn-primary" id="sampleButton">選択したタスクを追加</button>
-            <button type="button" class="btn btn-secondary" id="clearSampleButton">選択解除</button>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="task-category">カテゴリ</label>
+              <select id="task-category">
+                <option value="仕事">仕事</option>
+                <option value="勉強">勉強</option>
+                <option value="生活">生活</option>
+                <option value="趣味">趣味</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="task-repeat">繰り返し</label>
+              <select id="task-repeat">
+                <option value="none">なし</option>
+                <option value="daily">毎日</option>
+                <option value="weekly">毎週</option>
+                <option value="monthly">毎月</option>
+              </select>
+            </div>
           </div>
-        </div>
-      </section>
-    </div>
+          <div class="form-group">
+            <label for="task-memo">メモ（任意）</label>
+            <textarea id="task-memo" rows="3" placeholder="詳細やURLなどを記入..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary full-width">タスクを追加する</button>
+        </form>
+      </div>
+    </section>
 
-    <!-- タブ3：カレンダー -->
-    <div class="tab-panel" id="tab-calendar">
-      <section class="card">
-        <h2 class="section-title">カレンダー</h2>
-        <div class="calendar-header">
-          <h3 id="monthTitle"></h3>
+    <!-- カレンダータブ -->
+    <section id="tab-calendar" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <h2>📅 期限カレンダー</h2>
           <div class="calendar-nav">
-            <button type="button" id="prevMonth" aria-label="前の月">‹</button>
-            <button type="button" id="nextMonth" aria-label="次の月">›</button>
+            <button id="cal-prev" class="btn btn-small">◀</button>
+            <span id="cal-month-label" class="cal-month-label"></span>
+            <button id="cal-next" class="btn btn-small">▶</button>
           </div>
         </div>
-        <div class="calendar-grid" id="calendar"></div>
-        <div class="calendar-legend">
-          <span class="legend-item"><span class="legend-dot blue-dot"></span>期限あり</span>
-          <span class="legend-item"><span class="legend-dot orange-dot"></span>期限3日以内</span>
-          <span class="legend-item"><span class="legend-dot red-dot"></span>期限切れ</span>
+        <div class="calendar-weekdays">
+          <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
         </div>
-        <p class="calendar-tip">※ 日付をクリックすると、その日のタスク一覧へ自動で切り替わります。</p>
-      </section>
-    </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+        <div id="calendar-selected-tasks" class="calendar-selected-tasks"></div>
+      </div>
+    </section>
 
-    <!-- タブ4：育成・ガチャ・おみくじ・落ちものパズル -->
-    <div class="tab-panel" id="tab-game">
-      <!-- モンスター育成 -->
-      <section class="card">
-        <div class="list-header">
-          <h2 class="section-title">👾 タスクモンスター育成</h2>
-          <div class="wallet-badges">
-            <span class="wallet-badge coin">🪙 <span id="coinCount">0</span></span>
-            <span class="wallet-badge ticket">🎫 <span id="ticketCount">0</span></span>
+    <!-- 育成・ゲームタブ -->
+    <section id="tab-game" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <h2>👾 タスクモンスター育成</h2>
+          <div class="currency-badges">
+            <span class="badge coin-badge">🪙 <span id="coin-count">0</span></span>
+            <span class="badge ticket-badge">🎫 <span id="ticket-count">0</span></span>
           </div>
         </div>
-
-        <div class="monster-stage">
-          <div class="monster-avatar" id="monsterAvatar">🥚</div>
+        <div class="monster-panel">
+          <div id="monster-emoji" class="monster-emoji">🥚</div>
           <div class="monster-info">
-            <div class="monster-name-row">
-              <span class="monster-name" id="monsterName">ふしぎなたまご</span>
-              <span class="monster-lv" id="monsterLevel">Lv.1</span>
+            <div class="monster-title-row">
+              <strong id="monster-name">ふしぎなたまご</strong>
+              <span class="badge level-badge">Lv.<span id="monster-level">1</span></span>
             </div>
-            <div class="progress-track" style="margin: 8px 0;">
-              <div class="progress-fill xp-fill" id="monsterXpFill"></div>
+            <div class="xp-bar-bg">
+              <div id="xp-bar-fill" class="xp-bar-fill" style="width:0%"></div>
             </div>
-            <div class="monster-stats">
-              <span id="monsterXpText">XP: 0 / 50</span>
-              <span id="monsterHappyText">❤️ なつき度: 0</span>
-            </div>
+            <p class="monster-sub">
+              XP: <span id="monster-xp">0</span> / <span id="monster-next-xp">50</span>
+              &nbsp; 💗 なつき度: <span id="monster-affection">0</span>
+            </p>
           </div>
         </div>
-
-        <p class="game-tip">※ タスクを1つ完了すると「🪙+10・🎫+1・XP+15」がもらえます！</p>
-
-        <h3 class="sub-section-title">持っているアイテム（タップしてあげる）</h3>
-        <div class="inventory-grid" id="inventoryGrid"></div>
-      </section>
-
-      <!-- ガチャ・おみくじ -->
-      <section class="card">
-        <h2 class="section-title">🎁 ガチャ ＆ おみくじ</h2>
-        <div class="gacha-actions">
-          <button type="button" class="btn btn-primary" id="gachaButton">🎫 ガチャを引く（券1枚）</button>
-          <button type="button" class="btn btn-secondary" id="omikujiButton">⛩ おみくじを引く</button>
+        <p class="hint-text">※ タスクを1つ完了すると「🪙+10・🎫+1・XP+15」がもらえます！</p>
+        <div class="items-section">
+          <strong>持っているアイテム（タップしてあげる）</strong>
+          <div id="items-grid" class="items-grid"></div>
         </div>
-        <div class="gacha-result" id="gachaResult">
-          タスクを完了してガチャ券やコインを貯めよう！
-        </div>
-      </section>
+      </div>
 
-      <!-- 落ちものパズル（2048風スライドパズル） -->
-      <section class="card">
-        <div class="list-header">
-          <h2 class="section-title">🧩 スライドパズル（2048風）</h2>
-          <div class="wallet-badges">
-            <span class="wallet-badge score">スコア: <span id="puzzleScore">0</span></span>
-            <span class="wallet-badge best">最高: <span id="puzzleBest">0</span></span>
+      <div class="card">
+        <h2>🎁 ガチャ & おみくじ</h2>
+        <div class="gacha-buttons">
+          <button id="gacha-btn" class="btn btn-primary">🎫 ガチャを引く（券1枚）</button>
+          <button id="omikuji-btn" class="btn btn-secondary">⛩ おみくじを引く</button>
+        </div>
+        <div id="gacha-result" class="gacha-result">タスクを完了してガチャ券やコインを貯めよう！</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>🧩 スライドパズル（2048風）</h2>
+          <div class="puzzle-scores">
+            <span class="badge">スコア: <span id="puzzle-score">0</span></span>
+            <span class="badge">最高: <span id="puzzle-best">0</span></span>
           </div>
         </div>
-        <p class="game-tip">同じ数字をくっつけて大きくしよう！（矢印キー・スワイプ・下ボタンで操作）</p>
-
-        <div class="puzzle-board" id="puzzleBoard" tabindex="0" aria-label="2048スライドパズル"></div>
-
+        <p class="hint-text">同じ数字をくっつけて大きくしよう！（矢印キー・スワイプ・下ボタンで操作）</p>
+        <div id="puzzle-board" class="puzzle-board" tabindex="0"></div>
         <div class="puzzle-controls">
           <div class="puzzle-dpad">
-            <button type="button" class="btn btn-secondary dpad-up" data-dir="up" aria-label="上">▲</button>
+            <button class="btn btn-secondary" data-dir="up">▲</button>
             <div class="dpad-mid">
-              <button type="button" class="btn btn-secondary" data-dir="left" aria-label="左">◀</button>
-              <button type="button" class="btn btn-secondary" data-dir="down" aria-label="下">▼</button>
-              <button type="button" class="btn btn-secondary" data-dir="right" aria-label="右">▶</button>
+              <button class="btn btn-secondary" data-dir="left">◀</button>
+              <button class="btn btn-secondary" data-dir="down">▼</button>
+              <button class="btn btn-secondary" data-dir="right">▶</button>
             </div>
           </div>
-          <button type="button" class="btn btn-primary" id="puzzleResetBtn">新しく始める</button>
+          <button id="puzzle-reset-btn" class="btn btn-primary">新しく始める</button>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <!-- タブ5：タイマー・履歴・設定 -->
-    <div class="tab-panel" id="tab-tools">
-      <section class="card">
-        <div class="timer-mode" id="timerMode">集中タイマー（25分）</div>
-        <div class="timer-display" id="timerDisplay">25:00</div>
-        <div class="timer-buttons">
-          <button type="button" class="btn btn-primary" id="timerStart">開始</button>
-          <button type="button" class="btn btn-secondary" id="timerReset">リセット</button>
-          <button type="button" class="btn btn-secondary" id="timerSwitch">5分休憩に切替</button>
+    <!-- タイマー・設定タブ -->
+    <section id="tab-settings" class="tab-content">
+      <div class="card">
+        <h2>⏱ 集中タイマー（ポモドーロ）</h2>
+        <div class="timer-display" id="timer-display">25:00</div>
+        <div class="timer-controls">
+          <button id="timer-start" class="btn btn-primary">スタート</button>
+          <button id="timer-pause" class="btn btn-secondary">一時停止</button>
+          <button id="timer-reset" class="btn btn-secondary">リセット</button>
         </div>
-      </section>
-
-      <section class="card">
-        <h2 class="section-title">優先度別の内訳（未完了）</h2>
-        <div class="stacked-bar">
-          <div class="bar-high" id="barHigh" style="width:0%"></div>
-          <div class="bar-medium" id="barMedium" style="width:0%"></div>
-          <div class="bar-low" id="barLow" style="width:0%"></div>
+        <div class="timer-presets">
+          <button class="btn btn-small" data-min="5">5分</button>
+          <button class="btn btn-small" data-min="15">15分</button>
+          <button class="btn btn-small" data-min="25">25分</button>
+          <button class="btn btn-small" data-min="50">50分</button>
         </div>
-        <div class="chart-legend" id="chartLegend">
-          <span>高: 0</span><span>中: 0</span><span>低: 0</span>
+      </div>
+
+      <div class="card">
+        <h2>💾 データの管理</h2>
+        <div class="data-actions">
+          <button id="export-btn" class="btn btn-secondary">📤 データを書き出す（JSON）</button>
+          <label class="btn btn-secondary file-label">
+            📥 データを読み込む
+            <input type="file" id="import-input" accept=".json" hidden>
+          </label>
+          <button id="clear-completed-btn" class="btn btn-danger">完了済みタスクを削除</button>
         </div>
-      </section>
+      </div>
 
-      <section class="card">
-        <div class="list-header">
-          <h2 class="section-title">完了した履歴</h2>
-          <button type="button" class="btn btn-danger" id="clearHistoryButton" style="min-height:36px; padding:6px 12px; font-size:12px;">履歴をクリア</button>
-        </div>
-        <p class="history-summary" id="historySummary">過去7日間の完了：0件</p>
-        <ul class="history-list" id="historyList"></ul>
-      </section>
-
-      <section class="card">
-        <h2 class="section-title">データのバックアップ</h2>
-        <div class="backup-row">
-          <button type="button" class="btn btn-secondary" id="exportButton">JSONファイルに保存</button>
-          <button type="button" class="btn btn-secondary" id="importButton">JSONファイルから復元</button>
-          <input type="file" id="importFile" accept=".json" hidden>
-        </div>
-      </section>
-    </div>
-
-  </main>
-
-  <div id="toast">
-    <span id="toastMessage"></span>
-    <button type="button" id="toastUndoBtn" hidden>元に戻す</button>
+      <div class="card">
+        <h2>✅ 完了履歴（最新20件）</h2>
+        <ul id="history-list" class="history-list"></ul>
+      </div>
+    </section>
   </div>
 
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=5"></script>
 </body>
-
 </html>
