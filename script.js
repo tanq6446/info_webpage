@@ -63,6 +63,26 @@ document.addEventListener("DOMContentLoaded", function() {
   const importButton = document.getElementById("importButton");
   const importFile = document.getElementById("importFile");
 
+  // ゲーム系要素
+  const coinCount = document.getElementById("coinCount");
+  const ticketCount = document.getElementById("ticketCount");
+  const monsterAvatar = document.getElementById("monsterAvatar");
+  const monsterName = document.getElementById("monsterName");
+  const monsterLevel = document.getElementById("monsterLevel");
+  const monsterXpFill = document.getElementById("monsterXpFill");
+  const monsterXpText = document.getElementById("monsterXpText");
+  const monsterHappyText = document.getElementById("monsterHappyText");
+  const inventoryGrid = document.getElementById("inventoryGrid");
+  const gachaButton = document.getElementById("gachaButton");
+  const omikujiButton = document.getElementById("omikujiButton");
+  const gachaResult = document.getElementById("gachaResult");
+
+  // パズル系要素
+  const puzzleBoard = document.getElementById("puzzleBoard");
+  const puzzleScoreEl = document.getElementById("puzzleScore");
+  const puzzleBestEl = document.getElementById("puzzleBest");
+  const puzzleResetBtn = document.getElementById("puzzleResetBtn");
+
   let todos = [];
   let history = [];
   let lastUndo = null;
@@ -77,6 +97,25 @@ document.addEventListener("DOMContentLoaded", function() {
   let openDetails = new Set();
   let draggedIndex = null;
 
+  // 育成＆アイテムデータ
+  const ITEM_DEFS = {
+    snack: { name: "🍪 おやつ", xp: 20, happy: 1, desc: "XP+20 / なつき+1" },
+    apple: { name: "🍎 魔法のりんご", xp: 45, happy: 2, desc: "XP+45 / なつき+2" },
+    drink: { name: "🥤 元気ドリンク", xp: 30, happy: 1, desc: "XP+30 / なつき+1" },
+    crown: { name: "👑 ひかる王冠", xp: 90, happy: 5, desc: "XP+90 / なつき+5" }
+  };
+
+  let gameData = {
+    coins: 0,
+    tickets: 1, // 最初に1枚プレゼント
+    xp: 0,
+    level: 1,
+    happy: 0,
+    lastOmikujiDate: "",
+    items: { snack: 0, apple: 0, drink: 0, crown: 0 },
+    puzzleBest: 0
+  };
+
   // タブ切り替え
   function switchTab(tabName) {
     appTabs.querySelectorAll(".app-tab").forEach(function(btn) {
@@ -86,7 +125,6 @@ document.addEventListener("DOMContentLoaded", function() {
       panel.classList.toggle("active", panel.id === "tab-" + tabName);
     });
   }
-
   appTabs.addEventListener("click", function(e) {
     const btn = e.target.closest(".app-tab");
     if (btn) switchTab(btn.dataset.tab);
@@ -223,6 +261,237 @@ document.addEventListener("DOMContentLoaded", function() {
   function getPriorityName(p) { return p === "high" ? "高" : p === "low" ? "低" : "中"; }
   function getPriorityRank(p) { return p === "high" ? 3 : p === "medium" ? 2 : 1; }
 
+  // モンスター育成ロジック
+  function getRequiredXp(level) { return level * 50; }
+  function getMonsterForm(level) {
+    if (level >= 10) return { icon: "🐲", name: "伝説のドラゴン" };
+    if (level >= 7) return { icon: "🐉", name: "リトルドラゴン" };
+    if (level >= 4) return { icon: "🦎", name: "元気なとかげ" };
+    if (level >= 2) return { icon: "🐣", name: "うまれたてベビー" };
+    return { icon: "🥚", name: "ふしぎなたまご" };
+  }
+
+  function gainXp(amount) {
+    gameData.xp += amount;
+    let leveledUp = false;
+    while (gameData.xp >= getRequiredXp(gameData.level)) {
+      gameData.xp -= getRequiredXp(gameData.level);
+      gameData.level++;
+      leveledUp = true;
+    }
+    return leveledUp;
+  }
+
+  function renderGame() {
+    coinCount.textContent = gameData.coins;
+    ticketCount.textContent = gameData.tickets;
+    puzzleBestEl.textContent = gameData.puzzleBest;
+
+    const form = getMonsterForm(gameData.level);
+    monsterAvatar.textContent = form.icon;
+    monsterName.textContent = form.name;
+    monsterLevel.textContent = "Lv." + gameData.level;
+
+    const req = getRequiredXp(gameData.level);
+    const pct = Math.min(100, Math.round((gameData.xp / req) * 100));
+    monsterXpFill.style.width = pct + "%";
+    monsterXpText.textContent = "XP: " + gameData.xp + " / " + req;
+    monsterHappyText.textContent = "❤️ なつき度: " + gameData.happy;
+
+    inventoryGrid.innerHTML = "";
+    Object.keys(ITEM_DEFS).forEach(function(key) {
+      const def = ITEM_DEFS[key];
+      const count = gameData.items[key] || 0;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "inv-item";
+      btn.disabled = count <= 0;
+      btn.innerHTML = def.name + " ×" + count + '<span class="inv-effect">' + def.desc + "</span>";
+      btn.addEventListener("click", function() {
+        if ((gameData.items[key] || 0) <= 0) return;
+        gameData.items[key]--;
+        gameData.happy += def.happy;
+        const lvUp = gainXp(def.xp);
+        saveData();
+        renderGame();
+        showToast(lvUp ? "レベルアップ！Lv." + gameData.level + "になった！" : def.name + "をあげた！XP+" + def.xp);
+      });
+      inventoryGrid.appendChild(btn);
+    });
+  }
+
+  // ガチャ
+  gachaButton.addEventListener("click", function() {
+    if (gameData.tickets <= 0) {
+      gachaResult.textContent = "🎫 ガチャ券が足りません！タスクを完了して手に入れよう。";
+      return;
+    }
+    gameData.tickets--;
+    const r = Math.random();
+    let msg = "";
+    if (r < 0.08) {
+      gameData.items.crown = (gameData.items.crown || 0) + 1;
+      msg = "🌟 超大当たり！「👑 ひかる王冠」をゲット！";
+    } else if (r < 0.30) {
+      gameData.items.apple = (gameData.items.apple || 0) + 1;
+      msg = "✨ 大当たり！「🍎 魔法のりんご」をゲット！";
+    } else if (r < 0.60) {
+      gameData.items.drink = (gameData.items.drink || 0) + 1;
+      msg = "🎉 当たり！「🥤 元気ドリンク」をゲット！";
+    } else {
+      gameData.items.snack = (gameData.items.snack || 0) + 1;
+      msg = "🍪 「おやつ」をゲット！";
+    }
+    gachaResult.textContent = msg;
+    saveData();
+    renderGame();
+  });
+
+  // おみくじ（1日1回無料、2回目からはコイン20枚）
+  omikujiButton.addEventListener("click", function() {
+    const today = getToday();
+    const isFree = gameData.lastOmikujiDate !== today;
+    if (!isFree) {
+      if (gameData.coins < 20) {
+        gachaResult.textContent = "今日のおみくじは引き済みです（2回目は🪙20必要）。";
+        return;
+      }
+      gameData.coins -= 20;
+    } else {
+      gameData.lastOmikujiDate = today;
+    }
+
+    const r = Math.random();
+    let result = "";
+    if (r < 0.25) {
+      gameData.items.apple = (gameData.items.apple || 0) + 1;
+      gameData.coins += 15;
+      result = "⛩ 大吉！🍎 魔法のりんご ＆ 🪙+15";
+    } else if (r < 0.6) {
+      gameData.items.drink = (gameData.items.drink || 0) + 1;
+      gameData.coins += 10;
+      result = "⛩ 中吉！🥤 元気ドリンク ＆ 🪙+10";
+    } else if (r < 0.85) {
+      gameData.items.snack = (gameData.items.snack || 0) + 1;
+      result = "⛩ 小吉！🍪 おやつをゲット！";
+    } else {
+      gameData.coins += 5;
+      result = "⛩ 末吉！コツコツいこう！🪙+5";
+    }
+    gachaResult.textContent = result;
+    saveData();
+    renderGame();
+  });
+
+  // 2048風スライドパズル
+  let grid = [];
+  let puzzleScore = 0;
+
+  function initPuzzle() {
+    grid = Array.from({ length: 4 }, function() { return [0, 0, 0, 0]; });
+    puzzleScore = 0;
+    addRandomTile();
+    addRandomTile();
+    renderPuzzle();
+  }
+
+  function addRandomTile() {
+    const empty = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (grid[r][c] === 0) empty.push([r, c]);
+      }
+    }
+    if (empty.length === 0) return;
+    const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+    grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+  }
+
+  function slideLine(line) {
+    const arr = line.filter(function(v) { return v !== 0; });
+    for (let i = 0; i < arr.length - 1; i++) {
+      if (arr[i] === arr[i + 1]) {
+        arr[i] *= 2;
+        puzzleScore += arr[i];
+        arr.splice(i + 1, 1);
+      }
+    }
+    while (arr.length < 4) arr.push(0);
+    return arr;
+  }
+
+  function movePuzzle(dir) {
+    const before = JSON.stringify(grid);
+    if (dir === "left") {
+      for (let r = 0; r < 4; r++) grid[r] = slideLine(grid[r]);
+    } else if (dir === "right") {
+      for (let r = 0; r < 4; r++) grid[r] = slideLine(grid[r].slice().reverse()).reverse();
+    } else if (dir === "up") {
+      for (let c = 0; c < 4; c++) {
+        const col = slideLine([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+        for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+      }
+    } else if (dir === "down") {
+      for (let c = 0; c < 4; c++) {
+        const col = slideLine([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]).reverse();
+        for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+      }
+    }
+    if (JSON.stringify(grid) !== before) {
+      addRandomTile();
+      if (puzzleScore > gameData.puzzleBest) {
+        gameData.puzzleBest = puzzleScore;
+        saveData();
+      }
+      renderPuzzle();
+    }
+  }
+
+  function renderPuzzle() {
+    puzzleBoard.innerHTML = "";
+    puzzleScoreEl.textContent = puzzleScore;
+    puzzleBestEl.textContent = gameData.puzzleBest;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const val = grid[r][c];
+        const cell = document.createElement("div");
+        cell.className = "puzzle-cell";
+        if (val > 0) {
+          cell.textContent = val;
+          cell.dataset.val = String(val);
+        }
+        puzzleBoard.appendChild(cell);
+      }
+    }
+  }
+
+  document.querySelectorAll(".puzzle-dpad button").forEach(function(btn) {
+    btn.addEventListener("click", function() { movePuzzle(btn.dataset.dir); });
+  });
+  puzzleResetBtn.addEventListener("click", initPuzzle);
+
+  document.addEventListener("keydown", function(e) {
+    if (!document.getElementById("tab-game").classList.contains("active")) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); movePuzzle("left"); }
+    if (e.key === "ArrowRight") { e.preventDefault(); movePuzzle("right"); }
+    if (e.key === "ArrowUp") { e.preventDefault(); movePuzzle("up"); }
+    if (e.key === "ArrowDown") { e.preventDefault(); movePuzzle("down"); }
+  });
+
+  // スワイプ操作（スマホ用）
+  let touchStartX = 0, touchStartY = 0;
+  puzzleBoard.addEventListener("touchstart", function(e) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  puzzleBoard.addEventListener("touchend", function(e) {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+    if (Math.abs(dx) > Math.abs(dy)) movePuzzle(dx > 0 ? "right" : "left");
+    else movePuzzle(dy > 0 ? "down" : "up");
+  });
+
   // 保存・読み込み
   function loadData() {
     try {
@@ -250,6 +519,14 @@ document.addEventListener("DOMContentLoaded", function() {
         const hData = JSON.parse(savedHistory);
         if (Array.isArray(hData)) history = hData;
       }
+      const savedGame = localStorage.getItem("myTaskManagerGame");
+      if (savedGame) {
+        const gData = JSON.parse(savedGame);
+        if (gData && typeof gData === "object") {
+          gameData = Object.assign(gameData, gData);
+          if (!gameData.items) gameData.items = { snack: 0, apple: 0, drink: 0, crown: 0 };
+        }
+      }
     } catch (e) {
       todos = [];
       history = [];
@@ -260,6 +537,7 @@ document.addEventListener("DOMContentLoaded", function() {
     try {
       localStorage.setItem("myTaskManager", JSON.stringify(todos));
       localStorage.setItem("myTaskManagerHistory", JSON.stringify(history));
+      localStorage.setItem("myTaskManagerGame", JSON.stringify(gameData));
     } catch (e) {}
   }
 
@@ -450,7 +728,6 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
 
-    // ★ピン留めは常に上、そのあと選択中の並び替え
     display.sort(function(a, b) {
       const pinDiff = (b.todo.pinned ? 1 : 0) - (a.todo.pinned ? 1 : 0);
       if (pinDiff !== 0) return pinDiff;
@@ -469,7 +746,7 @@ document.addEventListener("DOMContentLoaded", function() {
     emptyMessage.hidden = display.length > 0;
     if (display.length === 0) {
       emptyMessage.textContent = todos.length === 0
-        ? "まだタスクがありません。「追加・サンプル」タブから追加しましょう。"
+        ? "まだタスクがありません。「追加」タブから追加しましょう。"
         : "条件に一致するタスクがありません。";
     }
 
@@ -513,10 +790,17 @@ document.addEventListener("DOMContentLoaded", function() {
       cb.addEventListener("change", function() {
         const prevTodos = JSON.parse(JSON.stringify(todos));
         const prevHistory = JSON.parse(JSON.stringify(history));
+        const prevGame = JSON.parse(JSON.stringify(gameData));
         todos[index].completed = cb.checked;
 
+        let toastMsg = cb.checked ? "完了！🪙+10・🎫+1・XP+15" : "未完了に戻しました";
         if (cb.checked) {
           history.unshift({ text: todo.text, date: getToday() });
+          gameData.coins += 10;
+          gameData.tickets += 1;
+          const lvUp = gainXp(15);
+          if (lvUp) toastMsg = "完了！モンスターがLv." + gameData.level + "に成長！";
+
           if (todo.repeat && todo.repeat !== "none") {
             const nextDate = getNextRepeatDate(todo.deadline, todo.repeat);
             todos.push({
@@ -534,9 +818,10 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         saveData();
         renderAll();
-        showToast(cb.checked ? "完了にしました！" : "未完了に戻しました", function() {
+        showToast(toastMsg, function() {
           todos = prevTodos;
           history = prevHistory;
+          gameData = prevGame;
           saveData();
           renderAll();
         });
@@ -820,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   exportButton.addEventListener("click", function() {
-    const payload = { todos: todos, history: history };
+    const payload = { todos: todos, history: history, gameData: gameData };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -844,6 +1129,9 @@ document.addEventListener("DOMContentLoaded", function() {
         } else if (data && Array.isArray(data.todos)) {
           todos = data.todos;
           if (Array.isArray(data.history)) history = data.history;
+          if (data.gameData && typeof data.gameData === "object") {
+            gameData = Object.assign(gameData, data.gameData);
+          }
         } else {
           throw new Error("Invalid format");
         }
@@ -863,6 +1151,7 @@ document.addEventListener("DOMContentLoaded", function() {
     renderTodos();
     renderCalendar();
     renderHistory();
+    renderGame();
   }
 
   addButton.addEventListener("click", addTodo);
@@ -953,6 +1242,7 @@ document.addEventListener("DOMContentLoaded", function() {
   loadAppearance();
   loadData();
   updateSampleCount();
+  initPuzzle();
   renderAll();
 
   const urgentCount = todos.filter(function(t) {
