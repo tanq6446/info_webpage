@@ -383,12 +383,39 @@ document.addEventListener("DOMContentLoaded", function() {
     renderGame();
   });
 
-  // 2048風スライドパズル
-  let grid = [];
+ // 2048風スライドパズル（アニメーション対応）
+  let tiles = [];
+  let nextTileId = 1;
   let puzzleScore = 0;
+  let tileLayer = null;
+  let isAnimating = false;
+
+  function setupPuzzleBoard() {
+    puzzleBoard.innerHTML = "";
+    const bgGrid = document.createElement("div");
+    bgGrid.className = "puzzle-bg-grid";
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement("div");
+      cell.className = "puzzle-bg-cell";
+      bgGrid.appendChild(cell);
+    }
+    tileLayer = document.createElement("div");
+    tileLayer.className = "puzzle-tile-layer";
+    puzzleBoard.appendChild(bgGrid);
+    puzzleBoard.appendChild(tileLayer);
+  }
+
+  function getTileTransform(r, c) {
+    // マスのサイズ基準で移動量を計算（gap 8px・padding 8px）
+    const x = `calc(${c * 100}% + ${(c + 1) * 8}px)`;
+    const y = `calc(${r * 100}% + ${(r + 1) * 8}px)`;
+    return `translate3d(${x}, ${y}, 0)`;
+  }
 
   function initPuzzle() {
-    grid = Array.from({ length: 4 }, function() { return [0, 0, 0, 0]; });
+    if (!tileLayer) setupPuzzleBoard();
+    tiles = [];
+    nextTileId = 1;
     puzzleScore = 0;
     addRandomTile();
     addRandomTile();
@@ -396,73 +423,150 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   function addRandomTile() {
+    const occupied = new Set(tiles.map(function(t) { return t.r + "," + t.c; }));
     const empty = [];
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
-        if (grid[r][c] === 0) empty.push([r, c]);
+        if (!occupied.has(r + "," + c)) empty.push([r, c]);
       }
     }
     if (empty.length === 0) return;
     const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-    grid[r][c] = Math.random() < 0.9 ? 2 : 4;
-  }
-
-  function slideLine(line) {
-    const arr = line.filter(function(v) { return v !== 0; });
-    for (let i = 0; i < arr.length - 1; i++) {
-      if (arr[i] === arr[i + 1]) {
-        arr[i] *= 2;
-        puzzleScore += arr[i];
-        arr.splice(i + 1, 1);
-      }
-    }
-    while (arr.length < 4) arr.push(0);
-    return arr;
+    tiles.push({
+      id: nextTileId++,
+      r: r,
+      c: c,
+      val: Math.random() < 0.9 ? 2 : 4,
+      isNew: true,
+      isMerged: false
+    });
   }
 
   function movePuzzle(dir) {
-    const before = JSON.stringify(grid);
-    if (dir === "left") {
-      for (let r = 0; r < 4; r++) grid[r] = slideLine(grid[r]);
-    } else if (dir === "right") {
-      for (let r = 0; r < 4; r++) grid[r] = slideLine(grid[r].slice().reverse()).reverse();
-    } else if (dir === "up") {
-      for (let c = 0; c < 4; c++) {
-        const col = slideLine([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
-        for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+    if (isAnimating) return;
+
+    const vectors = {
+      left: { dr: 0, dc: -1 },
+      right: { dr: 0, dc: 1 },
+      up: { dr: -1, dc: 0 },
+      down: { dr: 1, dc: 0 }
+    };
+    const v = vectors[dir];
+    if (!v) return;
+
+    // 進行方向に近いタイルから順に処理する
+    const sorted = tiles.slice().sort(function(a, b) {
+      if (dir === "right") return b.c - a.c;
+      if (dir === "left") return a.c - b.c;
+      if (dir === "down") return b.r - a.r;
+      return a.r - b.r;
+    });
+
+    tiles.forEach(function(t) { t.isNew = false; t.isMerged = false; });
+
+    const gridMap = Array.from({ length: 4 }, function() { return [null, null, null, null]; });
+    sorted.forEach(function(t) { gridMap[t.r][t.c] = t; });
+
+    let moved = false;
+    const toRemove = new Set();
+
+    sorted.forEach(function(t) {
+      let nr = t.r;
+      let nc = t.c;
+
+      while (true) {
+        const nextR = nr + v.dr;
+        const nextC = nc + v.dc;
+        if (nextR < 0 || nextR >= 4 || nextC < 0 || nextC >= 4) break;
+        const target = gridMap[nextR][nextC];
+        if (!target) {
+          nr = nextR;
+          nc = nextC;
+        } else if (target.val === t.val && !target.isMerged && !toRemove.has(target.id)) {
+          // 合体
+          gridMap[t.r][t.c] = null;
+          t.r = nextR;
+          t.c = nextC;
+          target.val *= 2;
+          target.isMerged = true;
+          puzzleScore += target.val;
+          toRemove.add(t.id);
+          moved = true;
+          return;
+        } else {
+          break;
+        }
       }
-    } else if (dir === "down") {
-      for (let c = 0; c < 4; c++) {
-        const col = slideLine([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]).reverse();
-        for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+
+      if (nr !== t.r || nc !== t.c) {
+        gridMap[t.r][t.c] = null;
+        t.r = nr;
+        t.c = nc;
+        gridMap[nr][nc] = t;
+        moved = true;
       }
-    }
-    if (JSON.stringify(grid) !== before) {
+    });
+
+    if (!moved) return;
+
+    isAnimating = true;
+    // まずスライドアニメーションを再生
+    renderPuzzle();
+
+    setTimeout(function() {
+      // 合体して消えたタイルを取り除き、新しいタイルを追加
+      tiles = tiles.filter(function(t) { return !toRemove.has(t.id); });
       addRandomTile();
       if (puzzleScore > gameData.puzzleBest) {
         gameData.puzzleBest = puzzleScore;
         saveData();
       }
       renderPuzzle();
-    }
+      isAnimating = false;
+    }, 145);
   }
 
   function renderPuzzle() {
-    puzzleBoard.innerHTML = "";
+    if (!tileLayer) setupPuzzleBoard();
     puzzleScoreEl.textContent = puzzleScore;
     puzzleBestEl.textContent = gameData.puzzleBest;
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        const val = grid[r][c];
-        const cell = document.createElement("div");
-        cell.className = "puzzle-cell";
-        if (val > 0) {
-          cell.textContent = val;
-          cell.dataset.val = String(val);
-        }
-        puzzleBoard.appendChild(cell);
+
+    const existingEls = new Map();
+    tileLayer.querySelectorAll(".puzzle-tile").forEach(function(el) {
+      existingEls.set(Number(el.dataset.id), el);
+    });
+
+    const activeIds = new Set();
+
+    tiles.forEach(function(t) {
+      activeIds.add(t.id);
+      let el = existingEls.get(t.id);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "puzzle-tile";
+        el.dataset.id = String(t.id);
+        const inner = document.createElement("div");
+        inner.className = "puzzle-tile-inner";
+        el.appendChild(inner);
+        el.style.transform = getTileTransform(t.r, t.c);
+        tileLayer.appendChild(el);
       }
-    }
+
+      el.dataset.val = String(t.val);
+      el.querySelector(".puzzle-tile-inner").textContent = t.val;
+      el.classList.toggle("tile-new", Boolean(t.isNew));
+      el.classList.toggle("tile-merge", Boolean(t.isMerged));
+      el.style.zIndex = t.isMerged ? "2" : "1";
+
+      // 次フレームで位置を更新すると滑らかにスライドする
+      requestAnimationFrame(function() {
+        el.style.transform = getTileTransform(t.r, t.c);
+      });
+    });
+
+    existingEls.forEach(function(el, id) {
+      if (!activeIds.has(id)) el.remove();
+    });
   }
 
   document.querySelectorAll(".puzzle-dpad button").forEach(function(btn) {
